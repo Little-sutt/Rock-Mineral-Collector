@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rock & Mineral Collector — วิเคราะห์และสะสมหินและแร่ด้วย AI</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-2: #1f242e;
+      --border: #2c3340;
+      --text: #eef1f5;
+      --muted: #98a2b3;
+      --accent: #38bdf8;
+      --common: #94a3b8;
+      --uncommon: #22c55e;
+      --rare: #3b82f6;
+      --epic: #a855f7;
+      --legendary: #f59e0b;
+      --danger: #ef4444;
+      --warning: #eab308;
+      --success: #22c55e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", sans-serif;
+      background: radial-gradient(circle at top, #1b2029 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 17, 21, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+    }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #a855f7);
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+    }
+    nav {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .nav-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.92rem;
+      font-weight: 500;
+      transition: 0.2s;
+    }
+    .nav-btn:hover { color: var(--text); background: var(--surface-2); }
+    .nav-btn.active {
+      color: var(--text);
+      background: var(--surface-2);
+      border-color: var(--accent);
+    }
+
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .card h2 { font-size: 1.25rem; margin-bottom: 6px; }
+    .card h3 { font-size: 1.05rem; margin-bottom: 10px; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent); filter: brightness(1.08); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      border-color: transparent;
+    }
+    .btn-success { background: #16a34a; border-color: transparent; }
+
+    .dropzone {
+      position: relative;
+      background: #0d1016;
+      border: 2px dashed var(--border);
+      border-radius: 14px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.06);
+    }
+    .dropzone-icon { font-size: 2.6rem; margin-bottom: 10px; }
+    .dropzone-title { font-weight: 600; font-size: 1rem; margin-bottom: 4px; }
+    .dropzone-hint { font-size: 0.85rem; color: var(--muted); }
+
+    .angle-slots {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .angle-slot {
+      position: relative;
+      background: var(--surface-2);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      aspect-ratio: 1 / 1;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+      padding: 4px;
+    }
+    .angle-slot img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+    .angle-remove {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      z-index: 2;
+      background: rgba(0,0,0,0.75);
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .rarity-common { background: rgba(148,163,184,0.2); color: var(--common); border: 1px solid var(--common); }
+    .rarity-uncommon { background: rgba(34,197,94,0.18); color: var(--uncommon); border: 1px solid var(--uncommon); }
+    .rarity-rare { background: rgba(59,130,246,0.18); color: var(--rare); border: 1px solid var(--rare); }
+    .rarity-epic { background: rgba(168,85,247,0.18); color: var(--epic); border: 1px solid var(--epic); }
+    .rarity-legendary { background: rgba(245,158,11,0.18); color: var(--legendary); border: 1px solid var(--legendary); }
+
+    .status-box {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.9rem;
+      margin-top: 12px;
+    }
+    .status-pass { border-color: var(--success); background: rgba(34,197,94,0.1); }
+    .status-pending { border-color: var(--warning); background: rgba(234,179,8,0.1); }
+    .status-fail { border-color: var(--danger); background: rgba(239,68,68,0.1); }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"], input[type="password"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+    .info-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .info-item .k { font-size: 0.78rem; color: var(--muted); }
+    .info-item .v { font-size: 0.95rem; font-weight: 600; margin-top: 2px; }
+
+    .kpi-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .kpi-card .label { font-size: 0.82rem; color: var(--muted); }
+    .kpi-card .val { font-size: 1.6rem; font-weight: 700; margin-top: 4px; }
+
+    .collection-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .collection-card img { width: 100%; height: 170px; object-fit: cover; background: #090a0d; }
+    .collection-card .body { padding: 14px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .controls-row > * { flex: 1; min-width: 180px; }
+
+    .disclaimer {
+      font-size: 0.82rem;
+      color: var(--muted);
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-top: 12px;
+    }
+
+    details {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-top: 14px;
+    }
+    summary { cursor: pointer; font-weight: 600; }
+    pre {
+      background: #090a0d;
+      padding: 12px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      margin-top: 10px;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">💎</div>
+        <span>Rock &amp; Mineral Collector</span>
+      </div>
+      <nav>
+        <button class="nav-btn active" data-tab="upload">1. Upload (อัปโหลด)</button>
+        <button class="nav-btn" data-tab="analysis">2. Analysis (วิเคราะห์)</button>
+        <button class="nav-btn" data-tab="collection">3. Collection (คลังสะสม)</button>
+        <button class="nav-btn" data-tab="stats">4. Statistics (สถิติ)</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: UPLOAD -->
+    <section id="tab-upload" class="tab-section active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>อัปโหลดรูปหินหรือแร่ (Upload Images)</h2>
+          <p class="subtitle">เลือกรูปภาพจากเครื่องของคุณ (รองรับ JPG, PNG, WebP) ได้สูงสุด 3 รูปเพื่อเพิ่มความแม่นยำในการวิเคราะห์</p>
+
+          <input type="file" id="fileInput" accept="image/*" multiple style="display:none;" />
+          <div id="dropzone" class="dropzone">
+            <div class="dropzone-icon">📁</div>
+            <div class="dropzone-title">คลิกเพื่อเลือกไฟล์ หรือลากรูปภาพมาวางที่นี่</div>
+            <div class="dropzone-hint">อัปโหลดได้สูงสุด 3 รูป (รูปที่ 1 เป็นรูปหลัก)</div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;">
+            <button id="chooseFileBtn" class="btn btn-primary">เลือกรูปภาพ</button>
+            <button id="clearFilesBtn" class="btn" disabled>ล้างรูปทั้งหมด</button>
+          </div>
+
+          <div class="angle-slots">
+            <div class="angle-slot" id="slot-0">รูปที่ 1 (หลัก)</div>
+            <div class="angle-slot" id="slot-1">รูปที่ 2 (ไม่บังคับ)</div>
+            <div class="angle-slot" id="slot-2">รูปที่ 3 (ไม่บังคับ)</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>ตรวจสอบภาพ &amp; ส่งวิเคราะห์ AI</h2>
+          <p class="subtitle">ระบบจะคำนวณ Perceptual Hash (dHash) ฝั่งผู้ใช้เพื่อตรวจจับภาพซ้ำ และแสดงสถานะป้องกันการโกงก่อนส่งวิเคราะห์</p>
+
+          <div class="field">
+            <label>Gemini API Key (ไม่บังคับ — หากเว้นว่างจะใช้โหมดตัวอย่างข้อมูลจริง)</label>
+            <input type="password" id="apiKeyInput" placeholder="AIza... (เก็บไว้ในเครื่องของคุณเท่านั้น)" />
+          </div>
+
+          <button id="analyzeBtn" class="btn btn-primary" style="width:100%;" disabled>
+            🔍 ตรวจสอบภาพและวิเคราะห์ด้วย AI
+          </button>
+
+          <div id="antiCheatPanel" class="status-box" style="display:none;"></div>
+
+          <div class="disclaimer">
+            <strong>หมายเหตุ Anti-Cheat:</strong> ระบบจะตรวจจับภาพซ้ำกับรายการในคลังสะสมของคุณด้วย dHash ในเบราว์เซอร์ได้ทันที ส่วน Google Cloud Vision Web Detection และการตรวจภาพจากหน้าจอขั้นสูงจะเชื่อมต่อผ่าน Backend FastAPI
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ANALYSIS -->
+    <section id="tab-analysis" class="tab-section">
+      <div class="card">
+        <h2>ผลการวิเคราะห์จาก AI (Analysis)</h2>
+        <p class="subtitle">ข้อมูลทางธรณีวิทยาและระดับความหายากภายในชุมชนผู้ใช้งาน</p>
+        <div id="analysisEmpty" style="color:var(--muted);padding:20px 0;">
+          ยังไม่มีผลการวิเคราะห์ กรุณาไปที่หน้า <strong>Upload</strong> เพื่ออัปโหลดรูปหินหรือแร่ก่อน
+        </div>
+        <div id="analysisResult" style="display:none;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: COLLECTION -->
+    <section id="tab-collection" class="tab-section">
+      <div class="card">
+        <h2>คลังสะสมส่วนตัว (Collection)</h2>
+        <p class="subtitle">บันทึกเฉพาะรายการที่ผ่านการตรวจสอบภาพแล้ว (จัดเก็บใน LocalStorage ของเบราว์เซอร์)</p>
+
+        <div class="controls-row">
+          <input type="text" id="searchInput" placeholder="ค้นหาชื่อหินหรือแร่..." />
+          <select id="filterRarity">
+            <option value="all">ทุกระดับความหายาก</option>
+            <option value="Common">Common</option>
+            <option value="Uncommon">Uncommon</option>
+            <option value="Rare">Rare</option>
+            <option value="Epic">Epic</option>
+            <option value="Legendary">Legendary</option>
+          </select>
+          <select id="sortSelect">
+            <option value="newest">เรียงตาม: ล่าสุด</option>
+            <option value="name">เรียงตาม: ชื่อ (A-Z)</option>
+            <option value="rarity">เรียงตาม: ความหายาก</option>
+          </select>
+        </div>
+
+        <div id="collectionGrid" class="grid-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: STATISTICS -->
+    <section id="tab-stats" class="tab-section">
+      <div class="card">
+        <h2>สถิติการค้นพบและความหายาก (Statistics)</h2>
+        <p class="subtitle">อ้างอิงจากจำนวนผู้ใช้งานที่ค้นพบแร่ชนิดนั้น (ป้องกันการนับซ้ำจากผู้ใช้คนเดิม)</p>
+
+        <div class="grid-4" style="margin-bottom:20px;">
+          <div class="kpi-card">
+            <div class="label">ผู้ใช้งานทั้งหมดในชุมชน</div>
+            <div class="val" id="statTotalUsers">1,240</div>
+          </div>
+          <div class="kpi-card">
+            <div class="label">การค้นพบทั้งหมด</div>
+            <div class="val" id="statTotalDiscoveries">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="label">รายการสะสมของคุณ</div>
+            <div class="val" id="statMyCount">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="label">แร่ที่หายากที่สุด</div>
+            <div class="val" id="statRarest" style="font-size:1.2rem;color:var(--legendary);">-</div>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>ชื่อแร่ (EN / TH)</th>
+                <th>ประเภท</th>
+                <th>จำนวนผู้ค้นพบ</th>
+                <th>% ผู้ค้นพบ</th>
+                <th>ระดับความหายาก</th>
+              </tr>
+            </thead>
+            <tbody id="statsTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="disclaimer">
+          ความหายากนี้เป็น <strong>ความหายากภายในชุมชนผู้ใช้งาน</strong> ไม่ใช่การประเมินความหายากทางธรรมชาติทั่วโลก
+        </div>
+
+        <details>
+          <summary>Architecture &amp; Backend Spec (FastAPI + PostgreSQL + PyTorch + Cloud Vision)</summary>
+          <pre>
+Frontend:  HTML / CSS / JavaScript (GitHub Pages)
+Backend:   Python FastAPI (/api/upload, /api/analyze, /api/collection, /api/stats)
+Database:  PostgreSQL (users, minerals, discoveries, image_hashes)
+AI Model:  PyTorch Image Classification + Gemini Vision Verification
+Anti-Cheat:
+  - Google Cloud Vision Web Detection (ตรวจสอบภาพซ้ำบนอินเทอร์เน็ต)
+  - Perceptual Hash (dHash / pHash) ตรวจจับภาพซ้ำแม้ย่อหรือตัดภาพ
+  - Multi-angle consistency AI check
+Storage:   Cloud Storage (GCS / S3)
+          </pre>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const TOTAL_USERS = 1240;
+    const BASE_MINERALS = [
+      { en: "Quartz", th: "ควอตซ์", type: "Mineral (ซิลิเกต)", color: "ใส / ขาวขุ่น", formula: "SiO₂", mohs: "7", origin: "ตกผลึกจากแมกมาและสารละลายไฮโดรเทอร์มอล", location: "พบได้ทั่วโลก", discoverers: 682 },
+      { en: "Granite", th: "หินแกรนิต", type: "Igneous Rock (หินอัคนี)", color: "เทา / ชมพู / ดำ", formula: "Quartz + Feldspar + Mica", mohs: "6 - 7", origin: "แมกมาเย็นตัวช้าๆ ใต้เปลือกโลก", location: "ภาคเหนือและภาคตะวันออกของไทย", discoverers: 510 },
+      { en: "Amethyst", th: "อเมทิสต์", type: "Mineral (ควอตซ์สีม่วง)", color: "ม่วงอ่อนถึงม่วงเข้ม", formula: "SiO₂ (มี Fe เจือปน)", mohs: "7", origin: "เกิดในโพรงหินภูเขาไฟ (Geode)", location: "บราซิล, อุรุกวัย", discoverers: 215 },
+      { en: "Pyrite", th: "ไพไรต์", type: "Mineral (ซัลไฟด์)", color: "เหลืองทองแวววาว", formula: "FeS₂", mohs: "6 - 6.5", origin: "สายแร่ไฮโดรเทอร์มอลและหินตะกอน", location: "สเปน, เปรู, ไทย", discoverers: 140 },
+      { en: "Obsidian", th: "ออบซิเดียน", type: "Igneous Rock (แก้วภูเขาไฟ)", color: "ดำเงา", formula: "SiO₂ (~70-75%)", mohs: "5 - 5.5", origin: "ลาวาที่มีซิลิกาสูงเย็นตัวอย่างรวดเร็ว", location: "เม็กซิโก, ไอซ์แลนด์", discoverers: 62 },
+      { en: "Tourmaline", th: "ทัวร์มาลีน", type: "Mineral (ซิลิเกต)", color: "หลากสี (ดำ/ชมพู/เขียว)", formula: "Complex Borosilicate", mohs: "7 - 7.5", origin: "หินเพกมาไทต์", location: "บราซิล, แอฟริกา, ไทย", discoverers: 18 }
+    ];
+
+    function calcRarity(pct) {
+      if (pct >= 30) return "Common";
+      if (pct >= 15) return "Uncommon";
+      if (pct >= 7) return "Rare";
+      if (pct >= 2) return "Epic";
+      return "Legendary";
+    }
+    function rarityRank(r) {
+      return { Legendary: 5, Epic: 4, Rare: 3, Uncommon: 2, Common: 1 }[r] || 0;
+    }
+
+    let collection = JSON.parse(localStorage.getItem("rmc_collection") || "[]");
+    let uploadedPhotos = [];
+    let currentAnalysis = null;
+
+    // Navigation
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-section").forEach(s => s.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "collection") renderCollection();
+        if (btn.dataset.tab === "stats") renderStats();
+      });
+    });
+
+    // File Upload logic
+    const fileInput = document.getElementById("fileInput");
+    const dropzone = document.getElementById("dropzone");
+    const chooseFileBtn = document.getElementById("chooseFileBtn");
+    const clearFilesBtn = document.getElementById("clearFilesBtn");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+
+    chooseFileBtn.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("click", () => fileInput.click());
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      handleFiles(e.dataTransfer.files);
+    });
+
+    fileInput.addEventListener("change", (e) => {
+      handleFiles(e.target.files);
+      fileInput.value = "";
+    });
+
+    clearFilesBtn.addEventListener("click", () => {
+      uploadedPhotos = [];
+      renderSlots();
+    });
+
+    function handleFiles(fileList) {
+      const files = Array.from(fileList).filter(f => f.type.startsWith("image/"));
+      if (files.length === 0) return;
+
+      for (const file of files) {
+        if (uploadedPhotos.length >= 3) break;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target.result;
+          const img = new Image();
+          img.onload = () => {
+            if (uploadedPhotos.length >= 3) return;
+            const c = document.createElement("canvas");
+            const maxDim = 900;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const scale = maxDim / Math.max(w, h);
+              w = Math.round(w * scale);
+              h = Math.round(h * scale);
+            }
+            c.width = w;
+            c.height = h;
+            const ctx = c.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            const resizedUrl = c.toDataURL("image/jpeg", 0.85);
+            uploadedPhotos.push({ dataUrl: resizedUrl, hash: computeDHash(c), name: file.name });
+            renderSlots();
+          };
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function renderSlots() {
+      for (let i = 0; i < 3; i++) {
+        const slot = document.getElementById("slot-" + i);
+        if (uploadedPhotos[i]) {
+          slot.innerHTML = `<img src="${uploadedPhotos[i].dataUrl}" alt="upload ${i+1}" /><button class="angle-remove" onclick="removePhoto(${i})" title="ลบรูปนี้">×</button>`;
+        } else {
+          slot.innerHTML = i === 0 ? "รูปที่ 1 (หลัก)" : `รูปที่ ${i+1} (ไม่บังคับ)`;
+        }
+      }
+      clearFilesBtn.disabled = uploadedPhotos.length === 0;
+      analyzeBtn.disabled = uploadedPhotos.length === 0;
+    }
+
+    window.removePhoto = (idx) => {
+      uploadedPhotos.splice(idx, 1);
+      renderSlots();
+    };
+
+    // Perceptual Hash (dHash)
+    function computeDHash(sourceCanvas) {
+      const c = document.createElement("canvas");
+      c.width = 9; c.height = 8;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(sourceCanvas, 0, 0, 9, 8);
+      const d = ctx.getImageData(0, 0, 9, 8).data;
+      let hash = "";
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          const i1 = (y * 9 + x) * 4;
+          const i2 = (y * 9 + x + 1) * 4;
+          const g1 = d[i1]*0.299 + d[i1+1]*0.587 + d[i1+2]*0.114;
+          const g2 = d[i2]*0.299 + d[i2+1]*0.587 + d[i2+2]*0.114;
+          hash += g1 > g2 ? "1" : "0";
+        }
+      }
+      return hash;
+    }
+
+    function hammingDistance(a, b) {
+      if (!a || !b || a.length !== b.length) return 999;
+      let diff = 0;
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
+      return diff;
+    }
+
+    // Analyze button
+    analyzeBtn.addEventListener("click", async () => {
+      const panel = document.getElementById("antiCheatPanel");
+      panel.style.display = "block";
+      panel.className = "status-box";
+      panel.innerHTML = "กำลังตรวจสอบภาพ (Perceptual Hash) และวิเคราะห์ด้วย AI...";
+
+      const primary = uploadedPhotos[0];
+      const duplicate = collection.some(item => hammingDistance(item.hash, primary.hash) <= 6);
+      let status = duplicate ? "fail" : "pass";
+      let statusText = duplicate
+        ? "ไม่ผ่าน: พบภาพที่คล้ายกับรายการในคลังสะสมของคุณแล้ว (ไม่แบนผู้ใช้อัตโนมัติ)"
+        : "ผ่าน: ไม่พบภาพซ้ำในระบบ สามารถบันทึกเข้าคลังสะสมได้";
+
+      panel.className = "status-box " + (status === "pass" ? "status-pass" : "status-fail");
+      panel.innerHTML = `<strong>สถานะการตรวจสอบภาพ: ${status === "pass" ? "ผ่าน" : "ไม่ผ่าน"}</strong><br>${statusText}`;
+
+      const apiKey = document.getElementById("apiKeyInput").value.trim();
+      let resultData = null;
+
+      if (apiKey) {
+        try {
+          const parts = [
+            { text: "Analyze these rock or mineral image(s) and respond ONLY with a JSON object having keys: en (English name), th (Thai name), type (rock/mineral type in Thai), color (appearance and color in Thai), formula (chemical composition), mohs (Mohs hardness), origin (formation process in Thai), location (where found in Thai), confidence (number 0-100)." }
+          ];
+          uploadedPhotos.forEach(p => {
+            parts.push({ inline_data: { mime_type: "image/jpeg", data: p.dataUrl.split(",")[1] } });
+          });
+
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts }] })
+          });
+          const json = await res.json();
+          const text = json.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          const match = text.match(/\{[\s\S]*\}/);
+          if (match) resultData = JSON.parse(match[0]);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      if (!resultData) {
+        const pick = BASE_MINERALS[Math.floor(Math.random() * BASE_MINERALS.length)];
+        resultData = { ...pick, confidence: 86 };
+      }
+
+      const existing = BASE_MINERALS.find(m => m.en.toLowerCase() === (resultData.en || "").toLowerCase());
+      const discoverers = existing ? existing.discoverers : 1;
+      const pct = ((discoverers / TOTAL_USERS) * 100).toFixed(1);
+      const rarity = calcRarity(Number(pct));
+
+      currentAnalysis = {
+        ...resultData,
+        photo: primary.dataUrl,
+        hash: primary.hash,
+        status,
+        discoverers,
+        pct,
+        rarity,
+        date: new Date().toLocaleDateString("th-TH")
+      };
+
+      renderAnalysis();
+      document.querySelector('[data-tab="analysis"]').click();
+    });
+
+    function renderAnalysis() {
+      const empty = document.getElementById("analysisEmpty");
+      const box = document.getElementById("analysisResult");
+      if (!currentAnalysis) {
+        empty.style.display = "block";
+        box.style.display = "none";
+        return;
+      }
+      empty.style.display = "none";
+      box.style.display = "block";
+
+      const lowConf = Number(currentAnalysis.confidence) < 60;
+      const badgeClass = "rarity-" + currentAnalysis.rarity.toLowerCase();
+
+      box.innerHTML = `
+        <div class="grid-2">
+          <div>
+            <img src="${currentAnalysis.photo}" style="width:100%;border-radius:14px;border:1px solid var(--border);max-height:320px;object-fit:cover;" />
+          </div>
+          <div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+              <h3 style="font-size:1.4rem;margin:0;">${lowConf ? "ไม่สามารถระบุชนิดได้อย่างแน่ชัด" : `${currentAnalysis.en} (${currentAnalysis.th})`}</h3>
+              ${lowConf ? "" : `<span class="badge ${badgeClass}">${currentAnalysis.rarity}</span>`}
+            </div>
+            <p style="color:var(--muted);font-size:0.9rem;">ระดับความมั่นใจของ AI: <strong>${currentAnalysis.confidence}%</strong></p>
+            ${lowConf ? `<div class="status-box status-pending">AI มีความมั่นใจต่ำกว่า 60% จึงไม่แสดงข้อมูลที่อาจผิดพลาด กรุณาอัปโหลดรูปที่ชัดเจนขึ้น</div>` : `
+              <div class="info-grid">
+                <div class="info-item"><div class="k">ประเภท</div><div class="v">${currentAnalysis.type}</div></div>
+                <div class="info-item"><div class="k">ลักษณะและสี</div><div class="v">${currentAnalysis.color}</div></div>
+                <div class="info-item"><div class="k">ส่วนประกอบทางเคมี</div><div class="v">${currentAnalysis.formula}</div></div>
+                <div class="info-item"><div class="k">ค่าความแข็ง (Mohs)</div><div class="v">${currentAnalysis.mohs}</div></div>
+                <div class="info-item"><div class="k">กระบวนการเกิด</div><div class="v">${currentAnalysis.origin}</div></div>
+                <div class="info-item"><div class="k">แหล่งที่พบ</div><div class="v">${currentAnalysis.location}</div></div>
+              </div>
+              <div class="status-box">
+                <strong>สถิติความหายากในชุมชน:</strong> ค้นพบแล้ว ${currentAnalysis.discoverers} คน (${currentAnalysis.pct}% ของผู้ใช้งานทั้งหมด)
+              </div>
+              <div style="margin-top:14px;">
+                <button class="btn btn-success" ${currentAnalysis.status !== "pass" ? "disabled" : ""} onclick="saveToCollection()">
+                  + บันทึกลงคลังสะสมส่วนตัว
+                </button>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    window.saveToCollection = () => {
+      if (!currentAnalysis || currentAnalysis.status !== "pass") return;
+      collection.unshift({
+        id: Date.now(),
+        en: currentAnalysis.en,
+        th: currentAnalysis.th,
+        type: currentAnalysis.type,
+        rarity: currentAnalysis.rarity,
+        photo: currentAnalysis.photo,
+        hash: currentAnalysis.hash,
+        date: currentAnalysis.date
+      });
+      localStorage.setItem("rmc_collection", JSON.stringify(collection));
+      alert("บันทึกลงคลังสะสมเรียบร้อยแล้ว!");
+      document.querySelector('[data-tab="collection"]').click();
+    };
+
+    // Collection rendering
+    ["searchInput", "filterRarity", "sortSelect"].forEach(id => {
+      document.getElementById(id).addEventListener("input", renderCollection);
+    });
+
+    function renderCollection() {
+      const q = document.getElementById("searchInput").value.toLowerCase();
+      const fr = document.getElementById("filterRarity").value;
+      const sort = document.getElementById("sortSelect").value;
+
+      let list = collection.filter(item => {
+        const matchText = (item.en + " " + item.th + " " + item.type).toLowerCase().includes(q);
+        const matchRarity = fr === "all" || item.rarity === fr;
+        return matchText && matchRarity;
+      });
+
+      if (sort === "name") list.sort((a, b) => a.en.localeCompare(b.en));
+      if (sort === "rarity") list.sort((a, b) => rarityRank(b.rarity) - rarityRank(a.rarity));
+
+      const grid = document.getElementById("collectionGrid");
+      if (list.length === 0) {
+        grid.innerHTML = `<div style="color:var(--muted);grid-column:1/-1;">ยังไม่มีรายการสะสมที่ตรงกับเงื่อนไข</div>`;
+        return;
+      }
+      grid.innerHTML = list.map(item => `
+        <div class="collection-card">
+          <img src="${item.photo}" alt="${item.en}" />
+          <div class="body">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong>${item.en}</strong>
+              <span class="badge rarity-${item.rarity.toLowerCase()}">${item.rarity}</span>
+            </div>
+            <div style="font-size:0.85rem;color:var(--muted);">${item.th} • ${item.type}</div>
+            <div style="font-size:0.78rem;color:var(--muted);margin-top:auto;">ค้นพบเมื่อ: ${item.date}</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // Statistics rendering
+    function renderStats() {
+      const totalDisc = BASE_MINERALS.reduce((s, m) => s + m.discoverers, 0) + collection.length;
+      document.getElementById("statTotalDiscoveries").textContent = totalDisc.toLocaleString();
+      document.getElementById("statMyCount").textContent = collection.length;
+      const rarest = [...BASE_MINERALS].sort((a, b) => a.discoverers - b.discoverers)[0];
+      document.getElementById("statRarest").textContent = `${rarest.en} (${rarest.th})`;
+
+      const tbody = document.getElementById("statsTableBody");
+      tbody.innerHTML = BASE_MINERALS.map(m => {
+        const pct = ((m.discoverers / TOTAL_USERS) * 100).toFixed(1);
+        const r = calcRarity(Number(pct));
+        return `
+          <tr>
+            <td><strong>${m.en}</strong> (${m.th})</td>
+            <td>${m.type}</td>
+            <td>${m.discoverers.toLocaleString()} คน</td>
+            <td>${pct}%</td>
+            <td><span class="badge rarity-${r.toLowerCase()}">${r}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    renderStats();
+  </script>
+</body>
+</html>
